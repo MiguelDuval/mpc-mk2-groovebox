@@ -8,7 +8,9 @@ import android.media.midi.MidiManager;
 import android.os.Handler;
 import android.os.Looper;
 import java.io.IOException;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 /** Owns the external MIDI output port used by MIDI tracks. */
 public final class AndroidMidiOutputRouter implements AutoCloseable {
@@ -26,12 +28,29 @@ public final class AndroidMidiOutputRouter implements AutoCloseable {
     private int selectedPortNumber = -1;
     private long generation;
     private boolean closed;
+    /** Channels that have had at least one note sent, used to scope stopAllMidiNotes. */
+    private final Set<Integer> usedChannels = new HashSet<>();
 
     private final MidiManager.DeviceCallback callback = new MidiManager.DeviceCallback() {
         @Override public void onDeviceAdded(MidiDeviceInfo info) {
             publishDevices();
-            if (!closed && info.getId() == selectedDeviceId && port == null) {
+            if (closed || port != null) return;
+
+            if (info.getId() == selectedDeviceId) {
                 connect(selectedDeviceId, selectedPortNumber);
+                return;
+            }
+
+            // If the app started before a destination was plugged in, bind
+            // the first newly-added external MIDI device automatically.
+            if (selectedDeviceId == -1 && !isMpcStudio(info)) {
+                for (MidiDeviceInfo.PortInfo candidate : info.getPorts()) {
+                    if (candidate.getType()
+                            == MidiDeviceInfo.PortInfo.TYPE_INPUT) {
+                        connect(info.getId(), candidate.getPortNumber());
+                        return;
+                    }
+                }
             }
         }
         @Override public void onDeviceRemoved(MidiDeviceInfo info) {
@@ -143,6 +162,7 @@ public final class AndroidMidiOutputRouter implements AutoCloseable {
         if (target == null || note < 0 || note > 127
                 || velocity < 0 || velocity > 127) return;
         int channel = Math.floorMod(trackIndex, 16);
+        usedChannels.add(channel);
         byte[] message = new byte[] {
                 (byte) ((noteOn ? 0x90 : 0x80) | channel),
                 (byte) note, (byte) (noteOn ? velocity : 0)
@@ -156,10 +176,11 @@ public final class AndroidMidiOutputRouter implements AutoCloseable {
     public void stopAllMidiNotes() {
         MidiInputPort target = port;
         if (target == null) return;
-        for (int channel = 0; channel < 16; channel++) {
+        for (int channel : usedChannels) {
             sendControlChange(target, channel, 64, 0);
             sendControlChange(target, channel, 123, 0);
         }
+        usedChannels.clear();
     }
 
     private static void sendControlChange(

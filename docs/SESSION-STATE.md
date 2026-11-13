@@ -4,11 +4,12 @@
 
 - Repository: `MiguelDuval/mpc-mk2-groovebox`
 - Branch: `feature/firmware-informed-midi-list-edit-20261106`
-- Exact HEAD: `27a038b5a5179ebf70d94da606f998a4722ffcdd`
-- Local/remote: verified equal after `git fetch origin --prune`; working tree clean at checkpoint.
-- Push: ordinary non-force push succeeded. No rebase, reset or force-push. `main` and PR #23 untouched.
+- Exact HEAD: `646b5ab9128dfeba2ee2fd80ac067b9670faca19`
+- Local/remote: verified equal after `git fetch origin --prune` at HEAD `646b5ab9`. Since then, one local-only late-device auto-connect refinement and checkpoint edits to this file/roadmap are pending validation, commit and push.
+- Pushes: ordinary non-force pushes for code commits `04cb5450`/`27a038b5` and documentation checkpoint `646b5ab9` succeeded. No rebase, reset or force-push. `main` and PR #23 untouched.
 - PR #139: Open, Draft, non-mergeable; do not merge.
-- GitHub Android Build #3974: [run 43324778133](https://github.com/MiguelDuval/mpc-mk2-groovebox/actions/runs/43324778133), exact HEAD above, event=push. At checkpoint: in progress; 14 steps passed, focused Android policy tests running, no failed steps. Await exact-run emulator smoke and evidence upload.
+- GitHub Android Build #3974: [run 43324778133](https://github.com/MiguelDuval/mpc-mk2-groovebox/actions/runs/43324778133), code HEAD `27a038b5a5179ebf70d94da606f998a4722ffcdd`, event=push. Latest poll: 56 steps passed, emulator smoke step 57 in progress, no failed steps.
+- Docs-only Build #3975: [run 43325118345](https://github.com/MiguelDuval/mpc-mk2-groovebox/actions/runs/43325118345), exact HEAD `646b5ab9128dfeba2ee2fd80ac067b9670faca19`, pending behind #3974. This run is the authoritative exact-current-HEAD gate after the checkpoint-only documentation commit.
 
 ## Delivered in commits 04cb5450 and 27a038b5
 
@@ -22,9 +23,10 @@
 
 ## Local verification at exact HEAD
 
-- Gradle 9.6.0: `:app:testDebugUnitTest :app:assembleDebug` — **BUILD SUCCESSFUL**, 48 tasks, 15 executed / 33 up-to-date, all four ABIs built.
-- APK: `android/app/build/outputs/apk/debug/app-debug.apk`, 11,826,456 bytes, SHA-256 `05661AA8D51214EAE88F884DAF5AF2E8C87A4B1B508058C0A06B0B55A00BF0E5`.
-- Installed on Pixel 2 API 31 x86_64 emulator using debug package `com.miguelduval.mpcmk2groovebox.debug`; MainActivity resumed (PID 2352), no app `FATAL EXCEPTION`. Router reported `No MIDI devices detected`, expected on emulator.
+- Gradle 9.6.0 after the late-device callback refinement: `:app:testDebugUnitTest :app:assembleDebug` — **BUILD SUCCESSFUL**, 48 tasks, 15 executed / 33 up-to-date, all four ABIs built in 42 seconds.
+- APK: `android/app/build/outputs/apk/debug/app-debug.apk`, 11,826,640 bytes, SHA-256 `B05362657A12577A6E5AA8FDC14032BAFEA648B24716D7C899120E612B2302A0`.
+- Installed the refreshed APK on Pixel 2 API 31 x86_64 emulator using debug package `com.miguelduval.mpcmk2groovebox.debug`; MainActivity resumed (PID 2457), no app `FATAL EXCEPTION`. Router reported `No MIDI devices detected`, expected on emulator.
+- Local-only refinement pending push: when the app starts with no external MIDI destination, `onDeviceAdded` now auto-connects the first later-added non-MPC-Studio device with an input port. This passed the latest local Gradle build but is not yet covered by GitHub CI.
 - The first `monkey` launch used the non-debug package name and found no activity; corrected to the `.debug` application ID and launch succeeded.
 - Local host-native test execution was **not** completed: WSL2 returned `HCS_E_CONNECTION_TIMEOUT` when starting Ubuntu. The exact-head GitHub workflow includes the destination conflict policy test (step 23); do not claim local 12/12 pass.
 
@@ -58,11 +60,13 @@
 
 **Track contract correction (MPC 3.9 User Guide p.81):** Pad Perform works on Keygroup, MIDI, Plugin and CV tracks — NOT on Drum Track. `padPerformTrackAvailable()` requires KEYGROUP/MIDI/PLUGIN via `MpcTrackProgramPolicy.supportsPadPerform()` plus a note-engine availability gate. `playPadPerformKey()` routes mapped notes via `nativeAudioSendNoteToTrack()` → `AndroidMidiOutputRouter.sendMidiNote()` for MIDI tracks (real MIDI note-on/note-off through Android MIDI API); Keygroup/Plugin report "note engine not implemented" (no internal voice engine yet); Drum/Audio rejected. Active notes are tracked per track (physicalPad → MIDI note) and silenced on page/track/mode changes via `stopAllPadPerformNotes()`. Recording: `nativeSequenceEnqueueRecordEvent()` enqueues note-on/note-off record events when the selected track is record-armed and playing; `MpcSequenceRecorder` drain/finish/sort handle MIDI track events with `midiNoteOverride`; `begin()` clears MIDI track patterns in Replace mode; `drain()`/`finish()`/`sortTouchedPatterns()` include MIDI tracks.
 
-**Native additions:** `nativeAudioSendNoteToTrack()` returns null (success) for MIDI tracks, error for Drum/Audio/Keygroup/Plugin. `nativeSequenceEnqueueRecordEvent()` enqueues `SequenceRecordEvent` to the record queue with `[[nodiscard]]` result checked (queue-full logged). `AndroidMidiOutputRouter.sendMidiNote()` sends MIDI note-on/note-off (0x90/0x80, channel 1) through an externally-selected MIDI output port; `stopAllMidiNotes()` sends all-notes-off. `AndroidMidiBridge` is dedicated to MkII controller I/O only (LED SysEx, launcher) — no Pad Perform note traffic.
+**Native additions:** `nativeAudioSendNoteToTrack()` returns null (success) for MIDI tracks, error for Drum/Audio/Keygroup/Plugin. `nativeSequenceEnqueueRecordEvent()` enqueues `SequenceRecordEvent` to the record queue with `[[nodiscard]]` result checked (queue-full logged). `AndroidMidiOutputRouter.sendMidiNote()` sends MIDI note-on/note-off (0x90/0x80, channel = track index mod 16) through an externally-selected MIDI output port; `stopAllMidiNotes()` sends note-off/all-notes-off only on channels that have had notes sent. `AndroidMidiBridge` is dedicated to MkII controller I/O only (LED SysEx, launcher) — no Pad Perform note traffic.
 
 **Not yet implemented:** Keygroup/Plugin internal voice engines (Pad Perform reports unavailable for these track types until a real note engine exists). MIDI output device selection UI (connectPreferred() auto-selects first non-MkII device with an input port). Physical MPC Studio MkII validation is PENDING.
 
 **Local verification:** Gradle `:app:testDebugUnitTest` — full suite green, `MpcPadPerformPolicyTest` 16/16/0/0 including the renamed aftertouch test. `:app:assembleDebug` — BUILD SUCCESSFUL, APK `app-debug.apk` 14,157,490 bytes, SHA-256 `928BA620B0F9E3CC661928D4282F81984835F82D486911E1FB228A4426B31D11`. WSL2 native regression `tests/DestinationChopConflictPolicyTests.cpp` — 12/12 pass with `-Wall -Wextra -Werror`. Emulator smoke execution and physical MPC Studio MkII acceptance remain pending.
+
+**AndroidMidiOutputRouter tests:** Pure-Java unit tests are limited because `AndroidMidiOutputRouter` depends on Android framework classes (`MidiManager`, `MidiInputPort`). Instrumentation testing on an emulator/device is required to verify: async `openDevice` success/failure, device add/remove/reconnect, `sendMidiNote` byte framing, `stopAllMidiNotes` channel scoping, and no-device behavior.
 
 **Changes (this session, committed):**
 - `src/Audio/DestinationChopConflictPolicy.h` — new pure header-only destination-conflict policy: domain `SampleId` identity AND runtime `padSamples_` pointer identity checked per destination before any mutation; same-source SampleId/buffer allowed (CH4 then CH8/CH16); exact source pad/layer excluded; assigned extra layers rejected; all conflicts collected before rejection.
