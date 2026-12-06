@@ -1,3 +1,5 @@
+> **Owner-approved local-first workflow (2026-12-06):** Read [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) first. Its local development branch, build/iteration rules and MPC One Gen1 3.10.1 target supersede older GitHub-only development and 3.9-only target statements below. Existing visual-reference, architecture, safety, hardware and release-verification gates remain in force. GitHub is a backup and milestone/release gate, not a prerequisite for each local change.
+
 # Superseding live checkpoint — 2026-11-12, real MIDI output and SAMP-009 integration
 
 **This section supersedes the stale checkpoint immediately below.** Its APK size/hash, WSL test result, parent HEAD and "uncommitted" file list do not describe the current tree.

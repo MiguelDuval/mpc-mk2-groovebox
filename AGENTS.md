@@ -1,3 +1,5 @@
+> **Owner-approved local-first workflow (2026-12-06):** Read [LOCAL-DEVELOPMENT.md](docs/LOCAL-DEVELOPMENT.md) first. Its local development branch, build/iteration rules and MPC One Gen1 3.10.1 target supersede older GitHub-only development and 3.9-only target statements below. Existing visual-reference, architecture, safety, hardware and release-verification gates remain in force. GitHub is a backup and milestone/release gate, not a prerequisite for each local change.
+
 # Agent Instructions — MPC Studio MkII Groovebox
 
 This repository has one canonical project brief:
