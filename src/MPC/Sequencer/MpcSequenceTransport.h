@@ -17,6 +17,8 @@ struct SequenceTransportSnapshot final {
     std::int64_t loopStartTicks = 0;
     std::int64_t loopEndTicks = 1;
     std::int64_t tempoMilliBpm = 120000;
+    std::int32_t timeSignatureNumerator = 4;
+    std::int32_t timeSignatureDenominator = 4;
     std::int32_t quantizeGridTicks = 240;
     bool loopEnabled = true;
     bool playing = false;
@@ -76,6 +78,10 @@ public:
                 loopEndTicks_.load(std::memory_order_acquire);
         result.tempoMilliBpm =
                 tempoMilliBpm_.load(std::memory_order_acquire);
+        result.timeSignatureNumerator =
+                timeSignatureNumerator_.load(std::memory_order_acquire);
+        result.timeSignatureDenominator =
+                timeSignatureDenominator_.load(std::memory_order_acquire);
         result.quantizeGridTicks =
                 quantizeGridTicks_.load(std::memory_order_acquire);
         result.loopEnabled =
@@ -153,6 +159,10 @@ private:
                 static_cast<std::int64_t>(
                         std::llround(safeTempoBpm * 1000.0)),
                 std::memory_order_release);
+        timeSignatureNumerator_.store(
+                std::max(1, sequence.numerator), std::memory_order_release);
+        timeSignatureDenominator_.store(
+                std::max(1, sequence.denominator), std::memory_order_release);
         quantizeGridTicks_.store(
                 std::clamp(sequence.quantizeGridTicks, 1, 3840),
                 std::memory_order_release);
@@ -191,6 +201,8 @@ private:
     std::atomic<std::int64_t> loopStartTicks_{0};
     std::atomic<std::int64_t> loopEndTicks_{1};
     std::atomic<std::int64_t> tempoMilliBpm_{120000};
+    std::atomic<std::int32_t> timeSignatureNumerator_{4};
+    std::atomic<std::int32_t> timeSignatureDenominator_{4};
     std::atomic<std::int32_t> quantizeGridTicks_{240};
     std::atomic<bool> loopEnabled_{true};
     std::atomic<bool> playing_{false};

@@ -9,6 +9,8 @@
 #include "AudioTriggerQueue.h"
 #include "MPC/Domain/DrumProgram.h"
 #include "MPC/MpcProjectState.h"
+#include "MPC/Sequencer/MpcSequenceTransport.h"
+#include "Metronome.h"
 
 #include <array>
 #include <atomic>
@@ -227,6 +229,13 @@ public:
                 : 48000;
     }
 
+    std::string setMetronomeEnabled(bool enabled);
+    bool metronomeEnabled() const noexcept;
+    std::string setMetronomeVolume(float volume);
+    float metronomeVolume() const noexcept;
+    std::string setMetronomeSound(int soundIndex);
+    int metronomeSound() const noexcept;
+
 private:
     static constexpr std::size_t kPadCount = mpc::domain::kMaxProgramPads;
     static constexpr std::size_t kSampleLayerCount = mpc::domain::kMaxSampleLayers;
@@ -297,6 +306,7 @@ private:
     std::array<float, kMonitorBufferFrames> monitorSamples_{};
     std::atomic<std::uint32_t> monitorWriteSequence_{0};
     std::atomic<bool> monitorEnabled_{false};
+    Metronome metronome_{};
     std::atomic<bool> recordingEnabled_{false};
     std::atomic<bool> recordingArmed_{false};
     std::atomic<std::int32_t> recordingThresholdMilli_{0};

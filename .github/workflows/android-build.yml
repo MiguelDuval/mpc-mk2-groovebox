@@ -127,6 +127,16 @@ jobs:
           g++ -std=c++20 -Wall -Wextra -Werror             -Isrc             tests/MpcNoteRepeatSchedulerTests.cpp             -o build/native-tests/mpc_note_repeat_scheduler_tests
           build/native-tests/mpc_note_repeat_scheduler_tests
 
+      - name: Test metronome transport timing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/native-tests
+          g++ -std=c++20 -Wall -Wextra -Werror -Isrc \
+            tests/MpcMetronomeTests.cpp src/Audio/Metronome.cpp \
+            -o build/native-tests/mpc_metronome_tests
+          build/native-tests/mpc_metronome_tests
+
       - name: Test MPC Studio MkII Note Repeat idle wake policy
         shell: bash
         run: |

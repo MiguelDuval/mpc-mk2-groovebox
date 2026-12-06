@@ -243,6 +243,7 @@ public:
             std::array<float, kMonitorBufferFrames>& monitorSamples,
             std::atomic<std::uint32_t>& monitorWriteSequence,
             std::atomic<bool>& monitorEnabled,
+            Metronome& metronome,
             std::atomic<std::uint64_t>& outputCallbackCount,
             std::atomic<std::uint64_t>& outputCallbackFrames,
             AudioEngine::SamplePlaybackCursorGrid& samplePlaybackCursorFrames,
@@ -269,6 +270,7 @@ public:
               monitorSamples_(monitorSamples),
               monitorWriteSequence_(monitorWriteSequence),
               monitorEnabled_(monitorEnabled),
+              metronome_(metronome),
               outputCallbackCount_(outputCallbackCount),
               outputCallbackFrames_(outputCallbackFrames),
               samplePlaybackCursorFrames_(samplePlaybackCursorFrames),
@@ -293,6 +295,15 @@ public:
         }
 
         auto* output = static_cast<float*>(audioData);
+        const auto transport =
+                mpc::MpcCore::instance().sequenceTransportClock().snapshot();
+        metronome_.syncTransport(
+                transport.playing,
+                transport.positionTicks,
+                transport.tempoMilliBpm,
+                transport.timeSignatureNumerator,
+                transport.timeSignatureDenominator,
+                sampleRate, transport.timestampNanos);
         outputCallbackFrames_.fetch_add(
                 static_cast<std::uint64_t>(numFrames),
                 std::memory_order_relaxed);
@@ -366,6 +377,9 @@ public:
 
             float left = 0.0f;
             float right = 0.0f;
+            const float metronomeSample = metronome_.nextSample(sampleRate);
+            left += metronomeSample;
+            right += metronomeSample;
 
             if (testToneFramesRemaining_ > 0u) {
                 const float phaseIncrement =
@@ -827,6 +841,7 @@ private:
     std::array<float, kMonitorBufferFrames>& monitorSamples_;
     std::atomic<std::uint32_t>& monitorWriteSequence_;
     std::atomic<bool>& monitorEnabled_;
+    Metronome& metronome_;
     std::atomic<std::uint64_t>& outputCallbackCount_;
     std::atomic<std::uint64_t>& outputCallbackFrames_;
     AudioEngine::SamplePlaybackCursorGrid& samplePlaybackCursorFrames_;
@@ -2627,6 +2642,7 @@ std::string AudioEngine::start() {
             monitorSamples_,
             monitorWriteSequence_,
             monitorEnabled_,
+            metronome_,
             outputCallbackCount_,
             outputCallbackFrames_,
             samplePlaybackCursorFrames_,
@@ -2732,6 +2748,30 @@ bool AudioEngine::clearRuntimeSamplesForProjectReplacement() noexcept {
         }
     }
     return true;
+}
+
+std::string AudioEngine::setMetronomeEnabled(bool enabled) {
+    return metronome_.setEnabled(enabled);
+}
+
+bool AudioEngine::metronomeEnabled() const noexcept {
+    return metronome_.enabled();
+}
+
+std::string AudioEngine::setMetronomeVolume(float volume) {
+    return metronome_.setVolume(volume);
+}
+
+float AudioEngine::metronomeVolume() const noexcept {
+    return metronome_.volume();
+}
+
+std::string AudioEngine::setMetronomeSound(int soundIndex) {
+    return metronome_.setSound(soundIndex);
+}
+
+int AudioEngine::metronomeSound() const noexcept {
+    return metronome_.sound();
 }
 
 void AudioEngine::refreshActiveProgramRuntimeProjection() noexcept {

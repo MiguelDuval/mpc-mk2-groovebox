@@ -1236,6 +1236,52 @@ Java_com_miguelduval_mpcmk2groovebox_MainActivity_nativeAudioSetPadAftertouch(
 
 
 extern "C" JNIEXPORT jstring JNICALL
+Java_com_miguelduval_mpcmk2groovebox_MainActivity_nativeAudioSetMetronomeEnabled(
+        JNIEnv* env, jobject /* thiz */, jboolean enabled)
+{
+    return toJString(env, mpc::MpcCore::instance().audio()
+            .setMetronomeEnabled(enabled == JNI_TRUE));
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_miguelduval_mpcmk2groovebox_MainActivity_nativeAudioIsMetronomeEnabled(
+        JNIEnv* /* env */, jobject /* thiz */)
+{
+    return mpc::MpcCore::instance().audio().metronomeEnabled()
+            ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_miguelduval_mpcmk2groovebox_MainActivity_nativeAudioSetMetronomeVolume(
+        JNIEnv* env, jobject /* thiz */, jfloat volume)
+{
+    return toJString(env, mpc::MpcCore::instance().audio()
+            .setMetronomeVolume(volume));
+}
+
+extern "C" JNIEXPORT jfloat JNICALL
+Java_com_miguelduval_mpcmk2groovebox_MainActivity_nativeAudioGetMetronomeVolume(
+        JNIEnv* /* env */, jobject /* thiz */)
+{
+    return mpc::MpcCore::instance().audio().metronomeVolume();
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_miguelduval_mpcmk2groovebox_MainActivity_nativeAudioSetMetronomeSound(
+        JNIEnv* env, jobject /* thiz */, jint soundIndex)
+{
+    return toJString(env, mpc::MpcCore::instance().audio()
+            .setMetronomeSound(soundIndex));
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_miguelduval_mpcmk2groovebox_MainActivity_nativeAudioGetMetronomeSound(
+        JNIEnv* /* env */, jobject /* thiz */)
+{
+    return mpc::MpcCore::instance().audio().metronomeSound();
+}
+
+extern "C" JNIEXPORT jstring JNICALL
 Java_com_miguelduval_mpcmk2groovebox_MainActivity_nativeAudioConfigureOutput(
         JNIEnv* env,
         jobject /* thiz */,

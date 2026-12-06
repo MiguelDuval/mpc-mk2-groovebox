@@ -542,6 +542,12 @@ public final class MainActivity extends Activity
     private static native float nativeAudioGetPadEnvelopeRelease(int pad);
     private static native String nativeAudioSetPadFilterCutoff(int pad, float cutoffHz);
     private static native float nativeAudioGetPadFilterCutoff(int pad);
+    private static native String nativeAudioSetMetronomeEnabled(boolean enabled);
+    private static native boolean nativeAudioIsMetronomeEnabled();
+    private static native String nativeAudioSetMetronomeVolume(float volume);
+    private static native float nativeAudioGetMetronomeVolume();
+    private static native String nativeAudioSetMetronomeSound(int soundIndex);
+    private static native int nativeAudioGetMetronomeSound();
     private static native String nativeAudioConfigureOutput(
             int deviceId, int sampleRate, int bufferSizeFrames,
             boolean exclusive, boolean lowLatency);
@@ -1819,7 +1825,13 @@ public final class MainActivity extends Activity
                 MPC_FLAT_RADIUS_DP));
 
         if (metronomeTopButton != null) {
-            metronomeTopButton.setText("METRO");
+            final boolean metroOn = startupComplete && nativeAudioIsMetronomeEnabled();
+            metronomeTopButton.setText(metroOn ? "METRO ON" : "METRO");
+            metronomeTopButton.setTextColor(metroOn ? ACTIVE : MPC_TOOLBAR_TEXT);
+            metronomeTopButton.setBackground(strokeBackground(
+                    metroOn ? Color.rgb(74, 124, 88) : Color.TRANSPARENT,
+                    metroOn ? Color.WHITE : Color.TRANSPARENT,
+                    MPC_FLAT_RADIUS_DP));
         }
         if (automationTopButton != null) {
             automationTopButton.setText("AUTO");
@@ -2953,9 +2965,14 @@ public final class MainActivity extends Activity
         bar.addView(timingCorrectTopButton, timingLp);
 
         metronomeTopButton = topButton("METRO");
-        metronomeTopButton.setContentDescription("Metronome reserved");
-        metronomeTopButton.setEnabled(false);
-        metronomeTopButton.setAlpha(0.55f);
+        metronomeTopButton.setContentDescription("Metronome settings");
+        metronomeTopButton.setOnClickListener(v -> {
+            if (!startupComplete || !NATIVE_LIBRARY_LOADED) {
+                setBottomStatus("METRONOME • waiting for audio engine");
+                return;
+            }
+            showMetronomeDialog();
+        });
         LinearLayout.LayoutParams metroLp = new LinearLayout.LayoutParams(
                 dp(MPC_TOOLBAR_METRO_WIDTH_DP),
                 dp(MPC_TOOLBAR_CONTROL_HEIGHT_DP));
@@ -3005,6 +3022,137 @@ public final class MainActivity extends Activity
         return bar;
     }
 
+    // VIS-076: original two-column CLICK/METRO layout. Unsupported controls stay
+    // informational rather than pretending to change sequencer or output state.
+    private void showMetronomeDialog() {
+        final LinearLayout root = row();
+        root.setContentDescription("Click Metro dialog");
+        root.setGravity(Gravity.TOP);
+        root.setPadding(dp(16), dp(10), dp(16), dp(8));
+        root.setBackgroundColor(Color.rgb(34, 33, 38));
+
+        final LinearLayout left = column();
+        final LinearLayout right = column();
+        final LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f);
+        leftLp.rightMargin = dp(18);
+        root.addView(left, leftLp);
+        root.addView(right, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        left.addView(metroReadOnlyField("COUNT-IN", "Unavailable"), metroFieldParams());
+        final TextView enable = metroReadOnlyField("ENABLE", "");
+        left.addView(enable, metroFieldParams());
+        left.addView(metroReadOnlyField("RATE",
+                "1/" + nativeSequenceGetDenominator() + " • sequence beat"), metroFieldParams());
+
+        final TextView soundTitle = sectionLabel("SOUND");
+        left.addView(soundTitle);
+        final Spinner sound = new Spinner(this);
+        sound.setContentDescription("Metronome sound");
+        final String[] sounds = {"Click", "Beep", "Wood", "None"};
+        final ArrayAdapter<String> soundAdapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item, sounds);
+        soundAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        sound.setAdapter(soundAdapter);
+        sound.setSelection(Math.max(0, Math.min(sounds.length - 1, nativeAudioGetMetronomeSound())));
+        sound.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent,
+                    View view, int position, long id) {
+                if (position != nativeAudioGetMetronomeSound()) {
+                    setBottomStatus(nativeAudioSetMetronomeSound(position));
+                }
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
+        left.addView(sound, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(36)));
+
+        final TextView levelTitle = sectionLabel("LEVEL");
+        levelTitle.setGravity(Gravity.CENTER);
+        right.addView(levelTitle);
+        final MpcMetronomeLevelView level = new MpcMetronomeLevelView(this);
+        level.setProgress(Math.round(nativeAudioGetMetronomeVolume() * 100f));
+        final LinearLayout.LayoutParams knobLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(90));
+        right.addView(level, knobLp);
+        final TextView value = label(metroLevelLabel(level.getProgress()), 12, TEXT);
+        value.setGravity(Gravity.CENTER);
+        value.setContentDescription("Metronome level value");
+        right.addView(value, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(24)));
+        level.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                setBottomStatus(nativeAudioSetMetronomeVolume(progress / 100f));
+                value.setText(metroLevelLabel(progress));
+                bar.invalidate();
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+
+        final LinearLayout toggles = row();
+        final Button off = button("OFF");
+        final Button on = button("ON");
+        off.setContentDescription("Metronome off");
+        on.setContentDescription("Metronome on");
+        toggles.addView(off, weight());
+        toggles.addView(on, weight());
+        right.addView(toggles, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(36)));
+        final Runnable refresh = () -> {
+            final boolean enabled = nativeAudioIsMetronomeEnabled();
+            enable.setText("ENABLE\n" + (enabled ? "Playback" : "Off"));
+            off.setTextColor(enabled ? MUTED : BG);
+            on.setTextColor(enabled ? BG : MUTED);
+            off.setBackground(strokeBackground(enabled ? SURFACE_2 : TEXT, LINE, 0));
+            on.setBackground(strokeBackground(enabled ? TEXT : SURFACE_2, LINE, 0));
+            off.setSelected(!enabled);
+            on.setSelected(enabled);
+            refreshMpcToolbarState();
+        };
+        off.setOnClickListener(v -> {
+            setBottomStatus(nativeAudioSetMetronomeEnabled(false));
+            refresh.run();
+        });
+        on.setOnClickListener(v -> {
+            setBottomStatus(nativeAudioSetMetronomeEnabled(true));
+            refresh.run();
+        });
+        refresh.run();
+        right.addView(metroReadOnlyField("OUTPUT", "Main out"), metroFieldParams());
+
+        final ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(root);
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("CLICK/METRO")
+                .setView(scroll)
+                .setPositiveButton("CLOSE", null)
+                .create();
+        dialog.show();
+        activeMpcParameterDialog = dialog;
+    }
+
+    private LinearLayout.LayoutParams metroFieldParams() {
+        final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+        params.bottomMargin = dp(4);
+        return params;
+    }
+
+    private TextView metroReadOnlyField(String name, String value) {
+        final TextView field = label(name + "\n" + value, 12, TEXT);
+        field.setPadding(dp(6), dp(3), dp(6), dp(3));
+        field.setGravity(Gravity.CENTER_VERTICAL);
+        field.setBackground(strokeBackground(Color.rgb(34, 33, 38), LINE, 0));
+        return field;
+    }
+
+    private String metroLevelLabel(int percent) {
+        return percent <= 0 ? "-inf dB" : String.format(Locale.ROOT, "%.2f dB",
+                20.0 * Math.log10(percent / 100.0));
+    }
     private void showTimingCorrectDialog() {
         final LinearLayout root = column();
         root.setContentDescription("Timing Correct dialog");

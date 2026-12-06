@@ -1,3 +1,17 @@
+# Local milestone — 2026-12-06 — CLICK/METRO
+
+- Working line: feature/local-first-20261206, based on 7c429226; one local writer; main and older integration branches unchanged.
+- Implemented native metronome module, audio-callback mixing, transport snapshot time signature and anchor, JNI state/level/sound, actual two-column CLICK/METRO dialog, original rotary level control, OFF/ON selection, sound dropdown and toolbar status. Unsupported count-in, independent rate/mode and output selection remain unavailable.
+- Root causes found by independent emulator-native regression: click duration previously extended beat interval to 24479 frames instead of 24000 at 48 kHz/120 BPM; muted state froze the countdown. Fixed by advancing a fractional frame clock independently of pulse duration and audibility; realignment on transport anchor/tempo/signature changes; reject non-finite volume.
+- Fresh native regression compiled with NDK clang for x86_64 Android API 31, executed on emulator-5554: PASS. Covers exact intervals, fractional BPM, re-enable phase, accent/3/8, anchor, stop, invalid volume and silent sound.
+- Fresh local Gradle testDebugUnitTest/assembleDebug succeeded, 130 JVM tests, no failures or errors; 4 ABIs. Final UI build completed in approximately 11 seconds.
+- APK: android/app/build/outputs/apk/debug/app-debug.apk, 14,216,002 bytes, SHA-256 6B2206BB748272D737805C0A8C8F91CD284D8A19833CAC458EE23DD8783BCC13.
+- Emulator: APK installed, MainActivity resumed; real dialog OFF/ON, knob level -1.94 to -9.90 dB, Wood sound, close/reopen preserving state, OFF passed. Main-screen UIAutomator idle dump failed due to periodic refresh; screenshot-guided toolbar tap and dialog XML succeeded. Screenshots and hierarchies under ignored build/local-acceptance/metronome-20261206. Inspected VIS-076 docs/MPC3-UI-REFERENCE-ASSETS/pdf/mpc-v39/figures/page-077-figure-01.jpg and actual dialog/main screenshots.
+- Limitations: no claim of pixel-exact 3.10.1 (3.9 figure used, Android AlertDialog chrome remains); no physical MkII or actual speaker/audible listening acceptance; no full emulator smoke or exact-SHA GitHub release acceptance. Existing NativeEngine.cpp nodiscard warnings not related to this slice. No claim of persistence across process restart.
+- Next: WAV export (sample + recording via SAF), reconcile older divergent 54e7ccef / 9ee4355f / fad1fd3a implementations with current engine and real file export; then track Duplicate/Delete and mixer output routing. Reuse earlier code only after checking dependencies and preserving current behavior. Verify 3.10.1 reference screen captures and physical MIDI separately.
+
+---
+
 > **Owner-approved local-first workflow (2026-12-06):** Read [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) first. Its local development branch, build/iteration rules and MPC One Gen1 3.10.1 target supersede older GitHub-only development and 3.9-only target statements below. Existing visual-reference, architecture, safety, hardware and release-verification gates remain in force. GitHub is a backup and milestone/release gate, not a prerequisite for each local change.
 
 # Superseding live checkpoint — 2026-11-12, real MIDI output and SAMP-009 integration

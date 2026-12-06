@@ -1,3 +1,7 @@
+# Local-first priority update — 2026-12-06
+
+CLICK/METRO playback slice passes local native and emulator UI checks; see SESSION-STATE.md. Continue with real WAV export (sample and recording), then track duplication/deletion, main mixer output routing, and remaining MPC 3.10.1 screen/function fidelity. Physical controller and exact-release verification remain separate gates.
+
 > **Owner-approved local-first workflow (2026-12-06):** Read [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) first. Its local development branch, build/iteration rules and MPC One Gen1 3.10.1 target supersede older GitHub-only development and 3.9-only target statements below. Existing visual-reference, architecture, safety, hardware and release-verification gates remain in force. GitHub is a backup and milestone/release gate, not a prerequisite for each local change.
 
 # Implementation Roadmap
